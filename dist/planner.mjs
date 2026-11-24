@@ -75,9 +75,6 @@ export function buildWarnings(state) {
     if (top !== -1 && tierFives.has(key)) warnings.add('Powtórzony poziom 5 dla tej samej ścieżki. Standardowo w grze można postawić jeden taki egzemplarz.');
     if (top !== -1) tierFives.add(key);
   }
-  if ((state.mode === 'chimps' || state.mode === 'deflation') && state.goal === 'economy') {
-    warnings.add('Ten tryb blokuje dodatkowy dochód. Wybierz cel związany z obroną.');
-  }
   return [...warnings];
 }
 
@@ -85,7 +82,12 @@ export const entryFor = (id, path = [0,0,0], round = null) => ({key: crypto.rand
 
 export function normalize(raw) {
   if (!raw || !Object.hasOwn(mapById, raw.map) || !Object.hasOwn(modes, raw.mode) ||
-    !Object.hasOwn(goals, raw.goal) || !Array.isArray(raw.entries)) return null;
+    !Array.isArray(raw.entries)) return null;
+  const goal = typeof raw.goal === 'string'
+    ? (raw.layout !== 1 && Object.hasOwn(goals,raw.goal) ? goals[raw.goal] : raw.goal).slice(0,1200)
+    : '';
+  const image = typeof raw.image === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(raw.image) &&
+    raw.image.length < 1000000 ? raw.image : null;
   const usedKeys = new Set();
   let hasHero = false;
   const entries = [];
@@ -97,15 +99,13 @@ export function normalize(raw) {
     const key = typeof entry.key === 'string' && /^[\w-]{1,80}$/.test(entry.key) && !usedKeys.has(entry.key)
       ? entry.key : crypto.randomUUID();
     usedKeys.add(key);
-    const pos = Array.isArray(entry.pos) && entry.pos.length === 2 &&
+    const pos = (raw.layout === 1 || image) && Array.isArray(entry.pos) && entry.pos.length === 2 &&
       entry.pos.every(n => Number.isFinite(n) && n >= 0 && n <= 1) ? entry.pos : null;
     const round = Number.isInteger(entry.round) && entry.round >= 1 && entry.round <= 999 ? entry.round : null;
     entries.push({key, id: entry.id, path: !hero && isLegalPath(entry.path) ? entry.path : [0,0,0], round, pos});
   }
   const budget = Number.isSafeInteger(raw.budget) ? Math.min(99999999, Math.max(0,raw.budget)) : 50000;
-  const image = typeof raw.image === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(raw.image) &&
-    raw.image.length < 1000000 ? raw.image : null;
-  return {map: raw.map, mode: raw.mode, goal: raw.goal, budget, entries, image};
+  return {map: raw.map, mode: raw.mode, goal, budget, entries, image, layout:1};
 }
 
 const presets = {

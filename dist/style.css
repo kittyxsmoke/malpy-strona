@@ -18,7 +18,7 @@
 [hidden] { display: none !important; }
 body { margin: 0; }
 a { color: inherit; text-decoration: none; }
-button, select, input { font: inherit; }
+button, select, input, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .55; }
 :focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; }
@@ -58,9 +58,19 @@ small { font-size: .8125rem; }
 .button.danger { color: #ffaaaa; }
 .wide { width: 100%; }
 .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; }
-.settings { display: grid; grid-template-columns: 1fr .85fr 1fr auto; gap: .8rem; padding: .95rem 1rem; align-items: end; margin-bottom: 1rem; }
+.settings { display: grid; grid-template-columns: 1fr .85fr 2fr; gap: .8rem; padding: .95rem 1rem; align-items: start; margin-bottom: 1rem; }
+.coach-form { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: .4rem .6rem; }
+.coach-form > label { grid-column: 1 / -1; }
+.coach-form > button { align-self: end; }
+.coach-answer { padding: .95rem 1rem; margin-bottom: 1rem; }
+.coach-answer .panel-head { margin-bottom: .45rem; }
+#coach-status { color: var(--muted); line-height: 1.45; }
+#coach-response { white-space: pre-wrap; line-height: 1.6; margin-top: .8rem; overflow-wrap: anywhere; animation: reveal .24s ease-out; }
+.coach-actions { display: flex; gap: .45rem; flex-wrap: wrap; }
+.coach-actions, #coach-signin { margin-top: .7rem; }
 label { display: grid; gap: .4rem; font-size: .875rem; font-weight: 650; color: var(--muted); min-width: 0; }
-select, input { min-width: 0; width: 100%; min-height: 42px; color: var(--text); background-color: #12151e; border: 1px solid #393f52; border-radius: 8px; padding: .55rem .65rem; }
+select, input, textarea { min-width: 0; width: 100%; min-height: 42px; color: var(--text); background-color: #12151e; border: 1px solid #393f52; border-radius: 8px; padding: .55rem .65rem; }
+textarea { resize: vertical; line-height: 1.4; }
 select { appearance: none; padding-right: 2rem; background-image: linear-gradient(45deg, transparent 51%, var(--muted) 51%), linear-gradient(135deg, var(--muted) 51%, transparent 51%); background-size: 5px 5px; background-position: calc(100% - 15px) 53%, calc(100% - 10px) 53%; background-repeat: no-repeat; }
 .workbench { display: grid; grid-template-columns: minmax(0,1.76fr) minmax(320px,1fr); gap: 1rem; align-items: start; }
 .left-stack { display: grid; gap: 1rem; min-width: 0; }
@@ -70,7 +80,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .chip { padding: .24rem .55rem; color: var(--violet); font-size: .81rem; font-weight: 700; background: #2a2540; border: 1px solid #453964; border-radius: 6px; white-space: nowrap; }
 .board { position: relative; aspect-ratio: 1050 / 628; isolation: isolate; border: 1px solid #3a5b50; overflow: hidden; border-radius: 12px; background: #203b34; }
 .board.is-placing { cursor: crosshair; box-shadow: 0 0 0 2px var(--lime); }
-.board canvas, .board img { width: 100%; height: 100%; display: block; position: absolute; inset: 0; }
+.board img { width: 100%; height: 100%; display: block; position: absolute; inset: 0; animation: reveal .24s ease-out; }
 .board img { object-fit: fill; }
 .board-caption { pointer-events: none; position: absolute; bottom: .6rem; left: .65rem; background: #0d1719df; padding: .33rem .54rem; border-radius: 5px; font-size: .77rem; color: #eef5ef; }
 .pin { position: absolute; width: 33px; height: 33px; border: 2px solid #e8f5c8; color: #152017; border-radius: 50%; background: var(--lime); font-weight: 850; z-index: 1; transform: translate(-50%, -50%); box-shadow: 0 4px 11px #0009; animation: pin-in .24s ease-out; }
@@ -160,6 +170,7 @@ dialog::backdrop { background: #070910c9; }
   .analysis-panel { order: 2; }
   .hero { flex-wrap: wrap; }
   .settings { grid-template-columns: 1fr 1fr; }
+  .coach-form { grid-column: 1 / -1; }
 }
 @media (max-width: 540px) {
   .header-inner { flex-wrap: wrap; gap: .3rem; padding-block: .65rem .4rem; }
@@ -168,6 +179,8 @@ dialog::backdrop { background: #070910c9; }
   .header nav a { padding: .5rem .65rem; }
   .hero { gap: .85rem; }
   .settings { gap: .5rem; padding: .7rem; }
+  .coach-form { grid-template-columns: minmax(0,1fr); }
+  .coach-form > button { justify-self: start; }
   .pin { width: 26px; height: 26px; padding: 0; font-size: .78rem; }
   .path-line { grid-template-columns: 1fr; }
 }

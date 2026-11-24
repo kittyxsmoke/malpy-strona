@@ -3,7 +3,8 @@ import {
   encyclopedia, heroById, mapById, unit, categories, difficulties, glyphs, goals, modes,
   milestones, isLegalPath, priceOf, limitations, buildWarnings, entryFor, normalize, suggestedEntries, notes
 } from './planner.mjs';
-import { paintTerrain } from './terrain.mjs';
+import { mapShots } from './map-shots.mjs';
+import { setupCoach } from './coach.mjs';
 import { setupWiki } from './wiki.mjs';
 
 const $ = id => document.getElementById(id);
@@ -39,19 +40,19 @@ function originalState() {
     (legacy?.md === 'Freeplay' ? 'freeplay' : 'chimps');
   const goal = {'Boss event':'boss','Farming i tempo':'economy','Paragon setup':'paragon'}[legacy?.g] || 'balanced';
   const initial = {map,mode,goal,budget:50000,entries:[],image:null};
-  if (legacy) return {...initial,entries:suggestedEntries(initial)};
+  if (legacy) return {...initial,goal:goals[goal],entries:suggestedEntries(initial),layout:1};
   initial.entries = [
-    ['dart-monkey',[0,0,0],6,[.25,.29]], ['ninja-monkey',[4,0,2],39,[.43,.44]],
-    ['alchemist',[4,2,0],45,[.48,.5]], ['monkey-village',[2,2,0],55,[.38,.53]]
-  ].map(([id,path,round,pos]) => ({...entryFor(id,path,round),pos}));
-  return initial;
+    ['dart-monkey',[0,0,0],6], ['ninja-monkey',[4,0,2],39],
+    ['alchemist',[4,2,0],45], ['monkey-village',[2,2,0],55]
+  ].map(([id,path,round]) => entryFor(id,path,round));
+  return {...initial,goal:'',layout:1};
 }
 
 let state = normalize(read(draftKey)) || originalState();
 let placing = null;
 let focusedPin = null;
-let terrainMap = null;
-let lastImage = null;
+let renderedMap = null;
+let renderedImage = null;
 let library = read(libraryKey);
 if (!Array.isArray(library)) library = [];
 library = library.filter(item => typeof item?.name === 'string' && typeof item.key === 'string' && normalize(item.state));
@@ -59,7 +60,6 @@ library = library.filter(item => typeof item?.name === 'string' && typeof item.k
 $('map').innerHTML = Object.entries(difficulties).map(([group,label]) =>
   `<optgroup label="${label}">${options(maps.filter(map => map.difficulty === group).map(map => [map.id,map.name]))}</optgroup>`).join('');
 $('mode').innerHTML = options(Object.entries(modes).map(([id, mode]) => [id, mode.name]));
-$('goal').innerHTML = options(Object.entries(goals));
 
 function renderBudget() {
   const total = state.entries.reduce((sum,entry) => sum + priceOf(entry,state.mode),0);
@@ -74,21 +74,33 @@ function renderMap() {
   const map = mapById[state.map];
   $('map-title').textContent = map.name;
   $('map-difficulty').textContent = difficulties[map.difficulty];
-  if (terrainMap !== map.id) {
-    paintTerrain($('terrain'),map);
-    terrainMap = map.id;
+  if (renderedMap !== map.id || renderedImage !== state.image) {
+    renderedMap = map.id;
+    renderedImage = state.image;
+    const picture = document.createElement('img');
+    const caption = $('board-caption');
+    const ownImage = Boolean(state.image);
+    $('board').style.aspectRatio = '';
+    $('map-preview').replaceChildren(picture);
+    caption.textContent = 'Wczytywanie mapy…';
+    picture.alt = (ownImage ? 'Własny obraz mapy ' : 'Mapa ') + map.name;
+    picture.referrerPolicy = 'no-referrer';
+    picture.hidden = true;
+    picture.onload = () => {
+      if (!picture.isConnected) return;
+      $('board').style.aspectRatio = picture.naturalWidth + ' / ' + picture.naturalHeight;
+      picture.hidden = false;
+      caption.textContent = ownImage ? 'Twój obraz mapy' : map.name;
+    };
+    picture.onerror = () => {
+      if (!picture.isConnected) return;
+      picture.hidden = true;
+      caption.textContent = 'Podgląd niedostępny. Możesz wgrać własny obraz.';
+    };
+    picture.src = state.image || 'https://bloon.games/wp-content/uploads/' + mapShots[map.id];
+    $('map-credit').href = 'https://bloon.games/btd6-wiki/maps/';
+    $('map-credit').hidden = ownImage;
   }
-  const image = $('map-image');
-  if (lastImage !== state.image) {
-    if (state.image) image.src = state.image;
-    else {
-      image.removeAttribute('src');
-      $('board').style.aspectRatio = '';
-    }
-    lastImage = state.image;
-  }
-  image.hidden = !state.image;
-  $('board-caption').textContent = state.image ? 'Twój obraz mapy' : 'Schemat poglądowy';
   $('remove-image').hidden = !state.image;
   $('board').classList.toggle('is-placing',Boolean(placing));
   $('placement-help').textContent = placing
@@ -116,7 +128,7 @@ function renderTowers() {
         <button type="button" class="icon-button" data-action="place" data-key="${entry.key}" aria-pressed="${placing === entry.key}" aria-label="Ustaw pozycję ${escape(selected.name)}" title="Ustaw pozycję">⊕</button>
       </div>
     </div>`;
-  }).join('') : '<p class="empty">Twój plan jest pusty. Dodaj pierwszą jednostkę lub dobierz przykładowy build.</p>';
+  }).join('') : '<p class="empty">Twój plan jest pusty. Dodaj pierwszą jednostkę lub zapytaj o strategię.</p>';
   $('clear').disabled = !state.entries.length;
   $('add').disabled = state.entries.length >= 60;
 }
@@ -314,7 +326,8 @@ $('map').addEventListener('change', () => {
   placing = focusedPin = null;
   change();
 });
-for (const key of ['mode','goal']) $(key).addEventListener('change', () => { state[key] = $(key).value; change(); });
+$('mode').addEventListener('change', () => { state.mode = $('mode').value; change(); });
+$('goal').addEventListener('input', () => { state.goal = $('goal').value; change({quiet:true}); });
 $('budget').addEventListener('input', () => {
   const value = $('budget').valueAsNumber;
   if (!$('budget').value) state.budget = 0;
@@ -334,19 +347,7 @@ $('clear').addEventListener('click', () => confirmReplace('Wyczyścić bieżący
   placing = focusedPin = null;
   change();
 }));
-$('recommend').addEventListener('click', () => {
-  const proposal = suggestedEntries(state);
-  const names = proposal.map(entry => unit(entry.id).name + ' ' + entry.path.join('-')).join(', ');
-  const paragon = state.goal === 'paragon' && !modes[state.mode].category
-    ? ' To lista wież potrzebnych przed połączeniem. Koszt samego Paragonu jest dodatkowy.' : '';
-  confirmReplace('Propozycja dla ' + mapById[state.map].name,
-    names + '. Runda zakupu i rozmieszczenie zależą od przebiegu gry.' + paragon,
-    'Wczytaj propozycję', () => {
-      state.entries = proposal;
-      placing = focusedPin = null;
-      change();
-    });
-});
+setupCoach(() => state, notify);
 
 $('upload-image').addEventListener('click', () => $('map-file').click());
 $('map-file').addEventListener('change', async () => {
@@ -374,17 +375,13 @@ $('map-file').addEventListener('change', async () => {
     notify('Dodano obraz mapy do szkicu.');
   } catch { notify('Nie udało się odczytać obrazu.'); }
 });
-$('map-image').addEventListener('load', () => {
-  const image = $('map-image');
-  if (state.image) $('board').style.aspectRatio = image.naturalWidth + ' / ' + image.naturalHeight;
-});
 $('remove-image').addEventListener('click', () => {
   state.image = null;
   change();
 });
 
 function shareLink(data) {
-  const clean = {...data,image:null};
+  const clean = {...data,goal:'',image:null};
   const bytes = new TextEncoder().encode(JSON.stringify(clean));
   const encoded = btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
   return new URL('#planner?build=' + encoded, location.href).href;
@@ -393,9 +390,9 @@ async function share(data) {
   const url = shareLink(data);
   try {
     await navigator.clipboard.writeText(url);
-    notify(data.image ? 'Skopiowano link bez obrazu mapy.' : 'Skopiowano link do buildu.');
+    notify('Skopiowano link do buildu. Opis celu i obraz zostają lokalnie.');
   } catch {
-    modal('Link do buildu', 'Skopiuj zaznaczony adres. Obraz mapy zostaje w tej przeglądarce.',
+    modal('Link do buildu', 'Skopiuj zaznaczony adres. Opis celu i obraz zostają w tej przeglądarce.',
       `<label>Adres<input id="share-copy" readonly value="${escape(url)}"></label>`);
     $('share-copy').select();
   }

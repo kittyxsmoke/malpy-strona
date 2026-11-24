@@ -41,9 +41,22 @@
         <div class="settings panel">
           <label>Mapa<select id="map"></select></label>
           <label>Tryb<select id="mode"></select></label>
-          <label>Cel<select id="goal"></select></label>
-          <button type="button" id="recommend" class="button secondary">Dobierz build</button>
+          <form id="coach-form" class="coach-form">
+            <label for="goal">Opisz swój cel</label>
+            <textarea id="goal" rows="2" maxlength="1200" required placeholder="Np. Jak przejść CHIMPS bez używania bohatera? Najczęściej przegrywam na rundzie 90."></textarea>
+            <button type="submit" id="recommend" class="button primary">Zapytaj GPT</button>
+          </form>
         </div>
+        <section class="panel coach-answer" aria-labelledby="coach-title">
+          <div class="panel-head"><h2 id="coach-title">Odpowiedź GPT</h2></div>
+          <p id="coach-status" role="status">Odpowiedź uwzględni wybraną mapę, tryb, budżet i Twój build.</p>
+          <div id="coach-response" hidden></div>
+          <div id="coach-actions" class="coach-actions" hidden>
+            <button type="button" id="copy-question" class="button secondary">Kopiuj pytanie</button>
+            <a class="button secondary" href="https://chatgpt.com/" target="_blank" rel="noreferrer">Otwórz ChatGPT</a>
+          </div>
+          <a class="button secondary" id="coach-signin" href="/signin-with-chatgpt?return_to=%2F" target="_top" hidden>Zaloguj się przez ChatGPT</a>
+        </section>
         <div class="workbench">
           <div class="left-stack">
             <section class="panel map-panel" aria-labelledby="map-title">
@@ -52,14 +65,14 @@
                 <span class="chip" id="map-difficulty"></span>
               </div>
               <div class="board" id="board" aria-label="Plansza pozycji wież">
-                <canvas id="terrain" width="1050" height="628" aria-hidden="true"></canvas>
-                <img id="map-image" alt="Własny obraz mapy" hidden>
+                <div id="map-preview"></div>
                 <div id="pins"></div>
-                <span id="board-caption" class="board-caption">Schemat poglądowy</span>
+                <span id="board-caption" class="board-caption">Wczytywanie mapy…</span>
               </div>
               <div class="board-controls">
                 <p id="placement-help">Wybierz wieżę z listy, żeby ustawić ją na planszy.</p>
                 <div>
+                  <a id="map-credit" class="button subtle" href="https://bloon.games/btd6-wiki/maps/" target="_blank" rel="noreferrer">Źródło podglądu</a>
                   <button type="button" id="upload-image" class="button subtle">Wgraj obraz mapy</button>
                   <input type="file" id="map-file" accept="image/png,image/jpeg,image/webp" hidden>
                   <button type="button" id="remove-image" class="button subtle" hidden>Usuń obraz</button>
